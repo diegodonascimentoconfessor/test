@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#050507" />
+<title>Você é linda e especial</title>
+<style>
+  :root {
+    --bg: #050507;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    width: 100%; height: 100%;
+    background: var(--bg); color: #eee; overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  /* HUD */
+  .hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 5; pointer-events: none;
+    padding: calc(var(--sat) + 10px) calc(var(--sar) + 14px) 0 calc(var(--sal) + 14px);
+    display: flex; justify-content: space-between; gap: 10px;
+    font: 500 10px/1.55 var(--mono); letter-spacing: .06em; text-transform: uppercase;
+    color: rgba(255,255,255,.5); transition: opacity .4s;
+  }
+  .hud .r { text-align: right; }
+  .hud b { color: #ff8fb8; font-weight: 600; }
+
+  .caption {
+    position: fixed; left: 0; right: 0; top: calc(var(--sat) + 66px); z-index: 5; pointer-events: none;
+    text-align: center; padding: 0 22px;
+    font: italic 400 clamp(20px, 5.8vw, 34px)/1.25 Georgia, "Times New Roman", serif;
+    color: #fff; text-shadow: 0 2px 16px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.8);
+    opacity: 0; transition: opacity .7s ease;
+  }
+  .caption.on { opacity: 1; }
+
+  .bar {
+    position: fixed; z-index: 5; pointer-events: none; height: 24px;
+    left: calc(var(--sal) + 14px); right: calc(var(--sar) + 14px); bottom: calc(var(--sab) + 14px);
+    transition: opacity .4s;
+  }
+  .bar .track { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.14); border-radius: 2px; overflow: hidden; }
+  .bar .fill { height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0); background: linear-gradient(90deg, #ff8fb8, #ffd89b); }
+  .bar span {
+    position: absolute; bottom: 8px; white-space: nowrap;
+    font: 600 8px/1 var(--mono); letter-spacing: .1em; color: rgba(255,255,255,.32); transition: color .3s;
+  }
+  .bar span.on { color: #ffd89b; }
+  @media (max-width: 360px) { .bar span { font-size: 7px; letter-spacing: .04em; } }
+
+  .pill {
+    position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; opacity: 0;
+    background: rgba(0,0,0,.78); color: #ffd1e1; border: 1px solid rgba(255,120,170,.5);
+    padding: 4px 9px; border-radius: 7px; font: 600 10px/1.3 var(--mono); letter-spacing: .04em;
+    white-space: nowrap; max-width: 86vw; overflow: hidden; text-overflow: ellipsis;
+    transition: opacity .25s;
+  }
+
+  /* Botão e painel */
+  .gear {
+    position: fixed; z-index: 12; width: 42px; height: 42px; border-radius: 50%;
+    left: calc(var(--sal) + 14px); bottom: calc(var(--sab) + 50px);
+    border: 1px solid rgba(255,255,255,.18); background: rgba(18,18,24,.72);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    color: #fff; font-size: 19px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  body.clean .gear { opacity: .3; }
+  body.clean .hud, body.clean .bar { opacity: 0; }
+  .panel {
+    position: fixed; z-index: 12; display: none; flex-direction: column; gap: 10px;
+    left: calc(var(--sal) + 14px); right: calc(var(--sar) + 14px); bottom: calc(var(--sab) + 100px);
+    max-width: 340px; padding: 14px; border-radius: 14px;
+    max-height: calc(100% - var(--sab) - var(--sat) - 116px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: rgba(14,14,20,.94); border: 1px solid rgba(255,255,255,.12);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    font-size: 14px; color: #ddd;
+  }
+  .panel.open { display: flex; }
+  .panel label { display: flex; flex-direction: column; gap: 5px; color: #bbb; font-size: 12px; }
+  .panel input[type="text"], .panel input[type="file"] {
+    background: #1a1a22; color: #fff; border: 1px solid #333; border-radius: 8px;
+    padding: 9px 10px; font-size: 16px; /* 16px evita o zoom automático do iPhone */
+    width: 100%;
+  }
+  .panel .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .panel button {
+    flex: 1 1 auto; min-height: 40px; border: 0; border-radius: 9px; padding: 0 12px;
+    background: #ff2e63; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer;
+  }
+  .panel button.sec { background: #2a2a36; }
+  .panel small { color: #888; font-size: 11px; line-height: 1.4; }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="hud" id="hud">
+  <div>
+    <div>linda_e_especial.txt</div>
+    <div>palavras <b id="hW">0</b> · línguas <b id="hL">0</b></div>
+  </div>
+  <div class="r">
+    <div>● zoom ▸ <b id="hM">palavra</b></div>
+    <div>zoom <span id="hZ">1.0</span>×</div>
+  </div>
+</div>
+
+<div class="caption" id="cap"></div>
+<div class="pill" id="pill"></div>
+
+<div class="bar" id="bar">
+  <div class="track"><div class="fill" id="fill"></div></div>
+</div>
+
+<button class="gear" id="gear" aria-label="Opções">⚙︎</button>
+<div class="panel" id="panel">
+  <label>Escolher foto
+    <input type="file" id="imgInput" accept="image/*" />
+  </label>
+  <label>Frase (vazio = várias línguas)
+    <input type="text" id="phraseInput" placeholder="Você é linda e especial" autocomplete="off" autocapitalize="sentences" />
+  </label>
+  <div class="row">
+    <button id="applyBtn">Aplicar</button>
+    <button id="pauseBtn" class="sec">Pausar</button>
+    <button id="restartBtn" class="sec">Reiniciar</button>
+    <button id="cleanBtn" class="sec">Tela limpa</button>
+  </div>
+  <small>Toque e arraste na imagem para mover o holofote com o dedo.</small>
+</div>
+
+<script src="foto.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ================= CONFIGURAÇÃO ================= */
+const LOOP = 31;                       // duração do ciclo em segundos
+const PAL = [[255,226,150],[255,140,190],[205,175,255],[255,255,255],[255,190,140],[160,220,255]];
+const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
+
+// "Você é linda e especial" em várias línguas
+// rtl = escreve da direita p/ esquerda | c = escrita complexa (índicas/tailandês)
+const LANGS = [
+  {n:'Português', t:'Você é linda e especial'},
+  {n:'Inglês', t:'You are beautiful and special'},
+  {n:'Espanhol', t:'Eres hermosa y especial'},
+  {n:'Francês', t:'Tu es belle et spéciale'},
+  {n:'Italiano', t:'Sei bella e speciale'},
+  {n:'Alemão', t:'Du bist schön und besonders'},
+  {n:'Holandês', t:'Je bent mooi en bijzonder'},
+  {n:'Sueco', t:'Du är vacker och speciell'},
+  {n:'Norueguês', t:'Du er vakker og spesiell'},
+  {n:'Dinamarquês', t:'Du er smuk og speciel'},
+  {n:'Finlandês', t:'Olet kaunis ja erityinen'},
+  {n:'Islandês', t:'Þú ert falleg og sérstök'},
+  {n:'Polonês', t:'Jesteś piękna i wyjątkowa'},
+  {n:'Tcheco', t:'Jsi krásná a výjimečná'},
+  {n:'Eslovaco', t:'Si krásna a výnimočná'},
+  {n:'Romeno', t:'Ești frumoasă și specială'},
+  {n:'Húngaro', t:'Gyönyörű és különleges vagy'},
+  {n:'Turco', t:'Güzelsin ve özelsin'},
+  {n:'Russo', t:'Ты красивая и особенная'},
+  {n:'Ucraniano', t:'Ти красива і особлива'},
+  {n:'Búlgaro', t:'Ти си красива и специална'},
+  {n:'Grego', t:'Είσαι όμορφη και ξεχωριστή'},
+  {n:'Croata', t:'Lijepa si i posebna'},
+  {n:'Sérvio', t:'Lepa si i posebna'},
+  {n:'Albanês', t:'Je e bukur dhe e veçantë'},
+  {n:'Lituano', t:'Tu graži ir ypatinga'},
+  {n:'Letão', t:'Tu esi skaista un īpaša'},
+  {n:'Estoniano', t:'Sa oled ilus ja eriline'},
+  {n:'Catalão', t:'Ets bonica i especial'},
+  {n:'Galego', t:'Es fermosa e especial'},
+  {n:'Basco', t:'Ederra eta berezia zara'},
+  {n:'Galês', t:'Rwyt ti’n hardd ac yn arbennig'},
+  {n:'Maltês', t:'Int sabiħa u speċjali'},
+  {n:'Latim', t:'Pulchra et singularis es'},
+  {n:'Esperanto', t:'Vi estas bela kaj speciala'},
+  {n:'Africâner', t:'Jy is pragtig en spesiaal'},
+  {n:'Suaíli', t:'Wewe ni mrembo na wa kipekee'},
+  {n:'Indonésio', t:'Kamu cantik dan istimewa'},
+  {n:'Malaio', t:'Awak cantik dan istimewa'},
+  {n:'Filipino', t:'Maganda ka at espesyal'},
+  {n:'Vietnamita', t:'Bạn xinh đẹp và đặc biệt'},
+  {n:'Japonês', t:'あなたは美しくて特別です'},
+  {n:'Coreano', t:'너는 아름답고 특별해'},
+  {n:'Chinês', t:'你美丽而特别'},
+  {n:'Georgiano', t:'შენ ლამაზი და განსაკუთრებული ხარ'},
+  {n:'Armênio', t:'Դու գեղեցիկ ու առանձնահատուկ ես'},
+  {n:'Hebraico', t:'את יפה ומיוחדת', rtl:1},
+  {n:'Árabe', t:'أنتِ جميلة ومميزة', rtl:1},
+  {n:'Persa', t:'تو زیبا و خاص هستی', rtl:1},
+  {n:'Urdu', t:'آپ خوبصورت اور خاص ہیں', rtl:1},
+  {n:'Hindi', t:'तुम सुंदर और खास हो', c:1},
+  {n:'Marati', t:'तू सुंदर आणि खास आहेस', c:1},
+  {n:'Bengali', t:'তুমি সুন্দর এবং বিশেষ', c:1},
+  {n:'Tâmil', t:'நீ அழகானவள் மற்றும் சிறப்பானவள்', c:1},
+  {n:'Telugo', t:'నువ్వు అందంగా మరియు ప్రత్యేకంగా ఉన్నావు', c:1},
+  {n:'Guzerate', t:'તું સુંદર અને ખાસ છે', c:1},
+  {n:'Tailandês', t:'เธอสวยและพิเศษ', c:1}
+];
+
+// Pontos do rosto na foto padrão (0..1 dentro da foto). Para outra foto usa-se o genérico.
+const TG_DEF = { eyeL:[.428,.340], eyeR:[.763,.384], lips:[.530,.670], glassL:[.29,.42], glassR:[.86,.50], hair:[.44,.09] };
+const TG_GEN = { eyeL:[.36,.40],  eyeR:[.64,.40],  lips:[.50,.66],  glassL:[.28,.40], glassR:[.72,.40], hair:[.50,.10] };
+
+// Legendas (início, fim, texto) — edite à vontade
+const captionList = () => [
+  [0.3, 3.4, custom ? 'escrevi “' + custom.toLowerCase() + '” milhares de vezes…' : 'escrevi “você é linda e especial” em ' + langs.length + ' línguas…'],
+  [3.8, 7.4, 'cada palavra, uma língua diferente…'],
+  [7.8, 12.6, '…até as letras virarem você 🤍'],
+  [23.6, 28.6, 'você é linda e especial 🤍']
+];
+const LABELS = [['palavra',0,'FRASE'],['retrato',5,'RETRATO'],['olhos',8,'OLHOS'],['sorriso',13,'SORRISO'],['óculos',16,'ÓCULOS'],['cabelo',20,'CABELO'],['foto',23.5,'FOTO'],['palavra',29.5,'FRASE']];
+
+/* ================= ESTADO ================= */
+const $ = id => document.getElementById(id);
+const canvas = $('c'), ctx = canvas.getContext('2d');
+const mctx = document.createElement('canvas').getContext('2d');
+const seg = (window.Intl && Intl.Segmenter) ? new Intl.Segmenter(undefined, {granularity:'grapheme'}) : null;
+const graphemes = s => seg ? Array.from(seg.segment(s), x => x.segment) : Array.from(s);
+
+let W = 0, H = 0, dpr = 1;
+let langs = LANGS.slice(), custom = '';
+let img = null, customImg = false;
+let fs, rowH, fontStr, LP, rows, totalWords, hero, px0, py0, pw, ph, lumData;
+let photoKF, photoLayer, procC, procData, S, layerWall, layerPort, zRaster, Z0, zoomKF, revKF, spotKF, vignette, Rbase;
+let elapsed = 0, paused = false, last = performance.now();
+let camZ = 1, camX = 0, camY = 0;
+const manual = { x: 0, y: 0, down: false, until: 0 };
+let mAmt = 0; const spotM = { x: 0, y: 0 };
+
+/* ================= UTIL ================= */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ss = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function samp(kf, t) {
+  let i = 0; while (i < kf.length - 2 && t > kf[i + 1][0]) i++;
+  const a = kf[i], b = kf[i + 1], u = ss((t - a[0]) / ((b[0] - a[0]) || 1));
+  return a.map((v, k) => k ? v + (b[k] - v) * u : v);
+}
+function lb(arr, x) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].x < x) lo = m + 1; else hi = m; } return lo; }
+
+/* ================= LAYOUT ================= */
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(src.length), out = new Float32Array(src.length), k = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w; let sum = 0;
+    for (let x = -r; x <= r; x++) sum += src[row + clamp(x, 0, w - 1)];
+    for (let x = 0; x < w; x++) { tmp[row + x] = sum / k; sum += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)]; }
+  }
+  for (let x = 0; x < w; x++) {
+    let sum = 0;
+    for (let y = -r; y <= r; y++) sum += tmp[clamp(y, 0, h - 1) * w + x];
+    for (let y = 0; y < h; y++) { out[y * w + x] = sum / k; sum += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; }
+  }
+  return out;
+}
+
+function computeLum() {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  if (img) {
+    const sc = Math.min(W / img.width * 1.08, H / img.height);
+    pw = img.width * sc; ph = img.height * sc; px0 = (W - pw) / 2; py0 = (H - ph) / 2;
+    g.drawImage(img, px0, py0, pw, ph);
+  } else {
+    pw = Math.min(W, H * 0.8); ph = pw * 1.2; px0 = (W - pw) / 2; py0 = (H - ph) / 2;
+    const gr = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, pw * 0.5);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.6, '#777'); gr.addColorStop(1, '#000');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  const d = g.getImageData(0, 0, W, H).data, N = W * H, v = new Float32Array(N);
+  for (let i = 0; i < N; i++) v[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+  // níveis automáticos (só dentro da foto)
+  const hist = new Uint32Array(256); let cnt = 0;
+  const xa = clamp(px0 | 0, 0, W - 1), xb = clamp((px0 + pw) | 0, 1, W), ya = clamp(py0 | 0, 0, H - 1), yb = clamp((py0 + ph) | 0, 1, H);
+  for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { hist[Math.min(255, (v[y * W + x] * 255) | 0)]++; cnt++; }
+  let acc = 0, lo = 0, hi = 1;
+  for (let b = 0; b < 256; b++) { acc += hist[b]; if (acc >= cnt * 0.02) { lo = b / 255; break; } }
+  acc = 0; for (let b = 0; b < 256; b++) { acc += hist[b]; if (acc >= cnt * 0.992) { hi = b / 255; break; } }
+  if (hi - lo < 0.08) { lo = 0; hi = 1; }
+  for (let i = 0; i < N; i++) v[i] = clamp((v[i] - lo) / (hi - lo), 0, 1);
+  // contraste local (realça olhos, óculos, nariz, boca)
+  const bl = boxBlur(boxBlur(v, W, H, Math.max(4, Math.round(pw * 0.022))), W, H, Math.max(4, Math.round(pw * 0.022)));
+  procData = new Float32Array(N);
+  const id = new ImageData(W, H);
+  for (let i = 0; i < N; i++) {
+    let o = clamp(v[i] + 1.3 * (v[i] - bl[i]), 0, 1);
+    o = 0.025 + 0.975 * Math.pow(o, 0.85);
+    procData[i] = o;
+    const b8 = (o * 255) | 0; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = b8; id.data[i * 4 + 3] = 255;
+  }
+  procC = document.createElement('canvas'); procC.width = W; procC.height = H;
+  procC.getContext('2d').putImageData(id, 0, 0);
+}
+function L(x, y) { return procData[clamp(y | 0, 0, H - 1) * W + clamp(x | 0, 0, W - 1)]; }
+
+function prepLang(l) {
+  const text = l.t.normalize('NFC'), units = [], spW = mctx.measureText(' ').width;
+  let nw = 1;
+  if (l.rtl || (l.c && !seg)) {            // unidade = palavra inteira (preserva ligações das letras)
+    let toks = text.split(' '); if (l.rtl) toks.reverse();
+    toks.forEach((tk, i) => { if (i) { units.push({ t: ' ', w: spW, sp: 1 }); nw++; } units.push({ t: tk, w: mctx.measureText(tk).width, wi: i }); });
+  } else {                                  // unidade = letra (grafema)
+    let wi = 0;
+    for (const g of graphemes(text)) {
+      if (g === ' ') { units.push({ t: ' ', w: spW, sp: 1 }); wi++; nw++; }
+      else units.push({ t: g, w: mctx.measureText(g).width, wi });
+    }
+  }
+  return { units, nw, width: units.reduce((s, u) => s + u.w, 0), l };
+}
+
+function layout() {
+  fs = clamp(Math.round(Math.min(W, H) * 0.0148 * 2) / 2, 5, 9);
+  rowH = Math.round(fs * 1.2 * 2) / 2;
+  fontStr = '700 ' + fs + 'px ' + FONT;
+  mctx.font = fontStr;
+  LP = langs.map(prepLang);
+  computeLum();
+
+  const rnd = rng(1234), n = LP.length;
+  const order = LP.map((_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const nRows = Math.ceil(H / rowH) + 1;
+  rows = Array.from({ length: nRows }, () => []);
+  totalWords = 0;
+  const gap = 1.2 * mctx.measureText(' ').width;
+  const yBase = r => (r + 0.8) * rowH;
+
+  function place(li, xs, r, isHero) {
+    const P = LP[li], y = yBase(r), split = Math.floor(P.nw * 0.4);
+    let x = xs;
+    for (const u of P.units) {
+      if (!u.sp) {
+        const xc = x + u.w / 2;
+        if (xc > -14 && xc < W + 14) {
+          const sx = Math.max(2, u.w * 0.45), sy = rowH * 0.4, yy = y - fs * 0.32;
+          const lum = (L(xc, yy) * 2 + L(xc - sx, yy) + L(xc + sx, yy) + L(xc, yy - sy) + L(xc, yy + sy)) / 6;
+          const pa = 0.04 + 0.96 * lum;
+          rows[r].push({
+            t: u.t, x: xc, y, w: u.w, pa,
+            wa: isHero ? 1 : 0.62 + 0.33 * rnd(),
+            li, ci: isHero ? (u.wi < split ? 0 : 1) : li % PAL.length
+          });
+        }
+      }
+      x += u.w;
+    }
+    totalWords += P.nw;
+    return P.width;
+  }
+
+  const heroRow = clamp(Math.floor(H / 2 / rowH), 0, nRows - 1);
+  for (let r = 0; r < nRows; r++) {
+    if (r === heroRow) {
+      const wH = LP[0].width, xH = W / 2 - wH / 2;
+      place(0, xH, r, true);
+      let x = xH + wH + gap, k = 1;
+      while (x < W + 20) { const li = order[k++ % n]; x += place(li, x, r, false) + gap; }
+      x = xH - gap; k = n - 1;
+      while (x > -160) { const li = order[((k-- % n) + n) % n]; const w = LP[li].width; place(li, x - w, r, false); x -= w + gap; }
+    } else {
+      let x = -((r * 37) % 80), k = (r * 7) % n;
+      while (x < W + 10) { const li = order[k++ % n]; x += place(li, x, r, false) + gap; }
+    }
+  }
+  rows.forEach(a => a.sort((p, q) => p.x - q.x));
+  hero = { x: W / 2, y: yBase(heroRow) - fs * 0.32, w: LP[0].width };
+  Z0 = clamp(0.92 * W / hero.w, 2.2, 16);
+  Rbase = 0.17 * Math.min(pw, ph);
+}
+
+/* ================= CAMADAS (raster) ================= */
+function buildLayers() {
+  S = Math.max(1, Math.min(5, Math.sqrt(9e6 / (W * H))));
+  zRaster = Math.max(1, Math.min(S / dpr, 2.6)) * 0.97;
+  const mk = () => {
+    const c = document.createElement('canvas'); c.width = Math.ceil(W * S); c.height = Math.ceil(H * S);
+    const g = c.getContext('2d'); g.setTransform(S, 0, 0, S, 0, 0);
+    g.font = fontStr; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    return [c, g];
+  };
+  layerWall = mk(); layerPort = mk();
+  const gw = layerWall[1], gp = layerPort[1];
+  for (const row of rows) for (const e of row) {
+    const p = PAL[e.ci];
+    gw.fillStyle = 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + e.wa.toFixed(2) + ')';
+    gw.fillText(e.t, e.x, e.y);
+  }
+  // retrato: texto branco "pintado" pela foto (pixel a pixel)
+  gp.fillStyle = '#000'; gp.fillRect(0, 0, W, H);
+  gp.fillStyle = '#fff';
+  for (const row of rows) for (const e of row) gp.fillText(e.t, e.x, e.y);
+  gp.globalCompositeOperation = 'multiply';
+  gp.imageSmoothingEnabled = true; gp.imageSmoothingQuality = 'high';
+  gp.drawImage(procC, 0, 0, W, H);
+  gp.globalCompositeOperation = 'source-over';
+  photoLayer = null;
+  if (img) {
+    const c = document.createElement('canvas'); c.width = Math.ceil(W * 2); c.height = Math.ceil(H * 2);
+    const g = c.getContext('2d'); g.scale(2, 2);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(img, px0, py0, pw, ph);
+    g.globalCompositeOperation = 'destination-in';
+    let gr = g.createLinearGradient(0, py0, 0, py0 + ph);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.07, 'rgba(0,0,0,1)'); gr.addColorStop(.86, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    gr = g.createLinearGradient(px0, 0, px0 + pw, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.06, 'rgba(0,0,0,1)'); gr.addColorStop(.94, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over';
+    photoLayer = c;
+  }
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+  vg.addColorStop(0, 'rgba(5,5,7,0)'); vg.addColorStop(1, 'rgba(5,5,7,.6)');
+  vignette = vg;
+}
+
+/* ================= LINHA DO TEMPO ================= */
+function buildTimeline() {
+  const T0 = customImg ? TG_GEN : TG_DEF;
+  const c = [W / 2, H / 2];
+  const p = k => [px0 + T0[k][0] * pw, py0 + T0[k][1] * ph];
+  const eL = p('eyeL'), eR = p('eyeR'), lp = p('lips'), gL = p('glassL'), gR = p('glassR'), ha = p('hair');
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const zt = Math.min(clamp(W / (0.45 * pw), 1.8, 3.2), zRaster * 0.97), lz = Math.log;
+  zoomKF = [
+    [0, lz(Z0), hero.x, hero.y], [1.2, lz(Z0), hero.x, hero.y],
+    [6.0, 0, ...c], [7.0, 0, ...c],
+    [8.0, lz(1.4), ...mid(c, eL)],
+    [9.5, lz(zt), ...eL], [10.0, lz(zt), ...eL],
+    [11.2, lz(zt * .95), ...eR],
+    [12.0, lz(1.5), ...mid(eR, lp)],
+    [13.2, lz(zt), ...lp], [14.8, lz(zt), ...lp],
+    [15.8, lz(1.5), ...mid(lp, gL)],
+    [16.8, lz(zt * .9), ...gL], [17.5, lz(zt * .9), ...gL],
+    [18.6, lz(zt * .9), ...gR],
+    [19.4, lz(1.4), ...mid(gR, ha)],
+    [20.4, lz(zt * .85), ...ha], [21.4, lz(zt * .85), ...ha],
+    [22.2, 0, ...c],
+    [28.6, lz(1.05), ...c],
+    [31, lz(Z0), hero.x, hero.y]
+  ];
+  spotKF = [
+    [0, ...c, 0], [7.0, ...c, 0],
+    [8.0, ...eL, 1], [10.0, ...eL, 1],
+    [11.2, ...eR, 1], [12.4, ...eR, 1],
+    [13.2, ...lp, 1], [14.8, ...lp, 1],
+    [16.0, ...gL, 1], [17.5, ...gL, 1],
+    [18.6, ...gR, 1], [19.6, ...gR, 1],
+    [20.4, ...ha, 1], [21.4, ...ha, 1],
+    [22.2, ...c, 0], [31, ...c, 0]
+  ];
+  revKF = [[0, 0], [2.6, 0], [6.2, 1], [28.6, 1], [30.6, 0], [31, 0]];
+  photoKF = [[0, 0], [22.6, 0], [25.4, 1], [28.4, 1], [30.2, 0], [31, 0]];
+  spotM.x = c[0]; spotM.y = c[1];
+}
+
+/* ================= BARRA DE PROGRESSO ================= */
+function buildBar() {
+  const bar = $('bar');
+  bar.querySelectorAll('span').forEach(s => s.remove());
+  LABELS.forEach((lb_, i) => {
+    const s = document.createElement('span'); s.textContent = lb_[2];
+    const pct = i / (LABELS.length - 1) * 100;
+    if (i === 0) s.style.left = '0';
+    else if (i === LABELS.length - 1) s.style.right = '0';
+    else { s.style.left = pct + '%'; s.style.transform = 'translateX(-50%)'; }
+    bar.appendChild(s);
+  });
+}
+
+/* ================= REBUILD ================= */
+function rebuild() {
+  W = window.innerWidth; H = window.innerHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  layout(); buildLayers(); buildTimeline();
+  $('hL').textContent = langs.length;
+  $('hW').textContent = totalWords.toLocaleString('pt-BR');
+}
+
+/* ================= DESENHO ================= */
+function drawVector(z, cx, cy, r) {
+  const hw = W / (2 * z) + 12, hh = H / (2 * z) + 12;
+  const r0 = Math.max(0, Math.floor((cy - hh) / rowH) - 1), r1 = Math.min(rows.length - 1, Math.ceil((cy + hh) / rowH) + 1);
+  ctx.font = fontStr; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const glow = z > 5 && r < 0.6;
+  if (glow) { ctx.shadowColor = 'rgba(255,170,140,.55)'; ctx.shadowBlur = 16; }
+  for (let ri = r0; ri <= r1; ri++) {
+    const arr = rows[ri];
+    for (let i = lb(arr, cx - hw); i < arr.length; i++) {
+      const e = arr[i]; if (e.x > cx + hw) break;
+      const p = PAL[e.ci], a = e.wa * (1 - r) + e.pa * r;
+      ctx.fillStyle = 'rgba(' + ((p[0] * (1 - r) + 255 * r) | 0) + ',' + ((p[1] * (1 - r) + 255 * r) | 0) + ',' + ((p[2] * (1 - r) + 255 * r) | 0) + ',' + a.toFixed(2) + ')';
+      ctx.fillText(e.t, e.x, e.y);
+    }
+  }
+  if (glow) { ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
+}
+
+let pillWord = null;
+function drawSpot(sx, sy, si, z, time) {
+  const R = Rbase * Math.min(1, 2.4 / z);
+  // 1) esmaece o texto-base na área
+  let g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 1.15);
+  g.addColorStop(0, 'rgba(5,5,7,' + (0.82 * si).toFixed(2) + ')');
+  g.addColorStop(.7, 'rgba(5,5,7,' + (0.55 * si).toFixed(2) + ')');
+  g.addColorStop(1, 'rgba(5,5,7,0)');
+  ctx.fillStyle = g; ctx.fillRect(sx - R * 1.2, sy - R * 1.2, R * 2.4, R * 2.4);
+  // 2) brilho quente
+  ctx.globalCompositeOperation = 'lighter';
+  g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 1.5);
+  g.addColorStop(0, 'rgba(255,150,100,' + (0.22 * si).toFixed(2) + ')');
+  g.addColorStop(1, 'rgba(255,100,150,0)');
+  ctx.fillStyle = g; ctx.fillRect(sx - R * 1.6, sy - R * 1.6, R * 3.2, R * 3.2);
+  ctx.globalCompositeOperation = 'source-over';
+  // 3) letras acesas
+  const r0 = Math.max(0, Math.floor((sy - R) / rowH)), r1 = Math.min(rows.length - 1, Math.floor((sy + R) / rowH) + 1);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  let best = null, bd = 1e9;
+  for (let ri = r0; ri <= r1; ri++) {
+    const arr = rows[ri];
+    for (let i = lb(arr, sx - R - 8); i < arr.length; i++) {
+      const e = arr[i]; if (e.x > sx + R + 8) break;
+      const d = Math.hypot(e.x - sx, e.y - fs * 0.3 - sy);
+      if (d < bd) { bd = d; best = e; }
+      if (d > R) continue;
+      let t = 1 - d / R; t = t * t * (3 - 2 * t);
+      const p = PAL[e.ci], k = t * 0.4;
+      const col = 'rgba(' + ((p[0] + (255 - p[0]) * k) | 0) + ',' + ((p[1] + (200 - p[1]) * k) | 0) + ',' + ((p[2] + (130 - p[2]) * k) | 0) + ',' + (Math.min(1, 0.18 + e.pa * 0.5 + t * 0.9) * si).toFixed(2) + ')';
+      ctx.fillStyle = col;
+      ctx.font = '600 ' + (Math.round(fs * (1 + 0.28 * t) * 4) / 4) + 'px ' + FONT;
+      ctx.fillText(e.t, e.x, e.y - t * 1.6 - Math.sin(time * 2.4 + e.x * 0.1) * t * 0.8);
+    }
+  }
+  pillWord = best;
+}
+
+function overlay(sx, sy, si, z, cx, cy, time) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
+  if (si < 0.03) return;
+  const scx = (sx - cx) * z + W / 2, scy = (sy - cy) * z + H / 2;
+  // anel
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,120,170,' + (0.85 * si).toFixed(2) + ')';
+  ctx.beginPath(); ctx.arc(scx, scy, 11 + 3 * Math.sin(time * 4), 0, 6.2832); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,200,220,' + (0.9 * si).toFixed(2) + ')';
+  ctx.beginPath(); ctx.arc(scx, scy, 2.2, 0, 6.2832); ctx.fill();
+  // seta de cursor (modo automático)
+  if (mAmt < 0.4) {
+    ctx.save(); ctx.translate(scx + 3, scy + 3); ctx.globalAlpha = si * (1 - mAmt / 0.4);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 15); ctx.lineTo(4, 11.5); ctx.lineTo(7, 18); ctx.lineTo(9.6, 16.9); ctx.lineTo(6.7, 10.5); ctx.lineTo(11.5, 10.2); ctx.closePath();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+}
+
+/* ================= LOOP ================= */
+function barPos(T) {
+  let i = 0; while (i < LABELS.length - 2 && T >= LABELS[i + 1][1]) i++;
+  const a = LABELS[i][1], b = LABELS[i + 1][1];
+  return (i + clamp((T - a) / (b - a), 0, 1)) / (LABELS.length - 1);
+}
+let hudT = 0, capIdx = -2, labIdx = -1, pillTxt = '';
+const hZ = $('hZ'), hM = $('hM'), hW = $('hW'), fillEl = $('fill'), capEl = $('cap'), pillEl = $('pill');
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!paused) elapsed += dt;
+  const T = elapsed % LOOP, time = elapsed;
+
+  const zk = samp(zoomKF, T), z = Math.exp(zk[1]);
+  const cx = zk[2] + Math.sin(time * 0.7) * 0.6 / z, cy = zk[3] + Math.cos(time * 0.9) * 0.5 / z;
+  camZ = z; camX = cx; camY = cy;
+  const r = samp(revKF, T)[1], sp = samp(spotKF, T);
+
+  // holofote: automático + controle manual por toque/mouse
+  const on = manual.down || now < manual.until;
+  mAmt += ((on ? 1 : 0) - mAmt) * Math.min(1, dt * 7);
+  spotM.x += (manual.x - spotM.x) * Math.min(1, dt * 14);
+  spotM.y += (manual.y - spotM.y) * Math.min(1, dt * 14);
+  const sx = sp[1] + (spotM.x - sp[1]) * mAmt, sy = sp[2] + (spotM.y - sp[2]) * mAmt, si = sp[3] + (1 - sp[3]) * mAmt;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = 1; ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, W, H);
+  ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+
+  if (z <= zRaster) {
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    if (r < 0.999) { ctx.globalAlpha = 1 - r; ctx.drawImage(layerWall[0], 0, 0, W, H); }
+    if (r > 0.001) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = r; ctx.drawImage(layerPort[0], 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.globalAlpha = 1;
+  } else drawVector(z, cx, cy, r);
+
+  const pA = samp(photoKF, T)[1];
+  if (pA > 0.002 && photoLayer) { ctx.globalAlpha = pA; ctx.drawImage(photoLayer, 0, 0, W, H); ctx.globalAlpha = 1; }
+
+  pillWord = null;
+  if (si > 0.02) drawSpot(sx, sy, si, z, time);
+  overlay(sx, sy, si, z, cx, cy, time);
+
+  // DOM
+  fillEl.style.transform = 'scaleX(' + barPos(T).toFixed(4) + ')';
+  if (now - hudT > 100) {
+    hudT = now;
+    hZ.textContent = z.toFixed(1);
+    hW.textContent = Math.max(1, Math.round(totalWords / Math.max(1, z * z))).toLocaleString('pt-BR');
+    let li = 0; for (let i = 0; i < LABELS.length; i++) if (T >= LABELS[i][1]) li = i;
+    if (li !== labIdx) {
+      labIdx = li; hM.textContent = LABELS[li][0];
+      [...$('bar').querySelectorAll('span')].forEach((s, i) => s.classList.toggle('on', i === li));
+    }
+    const caps = captionList(); let ci = -1;
+    for (let i = 0; i < caps.length; i++) if (T >= caps[i][0] && T <= caps[i][1]) ci = i;
+    if (ci !== capIdx) {
+      capIdx = ci;
+      if (ci >= 0) { capEl.textContent = caps[ci][2]; capEl.classList.add('on'); } else capEl.classList.remove('on');
+    }
+  }
+  // etiqueta do idioma
+  if (pillWord && si > 0.5) {
+    const l = langs[pillWord.li], txt = l.n.toUpperCase() + ' · ' + l.t;
+    if (txt !== pillTxt) { pillTxt = txt; pillEl.textContent = txt; }
+    const scx = (sx - cx) * z + W / 2, scy = (sy - cy) * z + H / 2;
+    const pwid = pillEl.offsetWidth || 160;
+    const px = clamp(scx + 16, 8, W - pwid - 8), py = clamp(scy + 18, 60, H - 90);
+    pillEl.style.transform = 'translate(' + px.toFixed(0) + 'px,' + py.toFixed(0) + 'px)';
+    pillEl.style.opacity = 1;
+  } else pillEl.style.opacity = 0;
+}
+
+/* ================= INTERAÇÃO ================= */
+function setManual(e) {
+  const rc = canvas.getBoundingClientRect();
+  const x = (e.clientX - rc.left - W / 2) / camZ + camX, y = (e.clientY - rc.top - H / 2) / camZ + camY;
+  if (mAmt < 0.05) { spotM.x = x; spotM.y = y; }
+  manual.x = x; manual.y = y; manual.until = performance.now() + 2200;
+}
+canvas.addEventListener('pointerdown', e => {
+  $('panel').classList.remove('open');
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  manual.down = true; setManual(e);
+});
+canvas.addEventListener('pointermove', e => { if (manual.down || e.pointerType === 'mouse') setManual(e); });
+const up = () => { manual.down = false; manual.until = performance.now() + 2200; };
+canvas.addEventListener('pointerup', up);
+canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') manual.until = performance.now() + 600; });
+['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
+
+$('gear').addEventListener('click', () => $('panel').classList.toggle('open'));
+$('imgInput').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = new Image();
+  im.onload = () => { img = im; customImg = true; rebuild(); elapsed = 0; };
+  im.src = URL.createObjectURL(f);
+});
+$('applyBtn').addEventListener('click', () => {
+  custom = $('phraseInput').value.trim();
+  langs = custom ? [{ n: 'Frase', t: custom }] : LANGS.slice();
+  rebuild(); elapsed = 0; capIdx = -2;
+});
+$('pauseBtn').addEventListener('click', e => { paused = !paused; e.target.textContent = paused ? 'Continuar' : 'Pausar'; });
+$('restartBtn').addEventListener('click', () => { elapsed = 0; capIdx = -2; });
+$('cleanBtn').addEventListener('click', () => document.body.classList.toggle('clean'));
+
+let rt = 0;
+const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth !== W || innerHeight !== H) rebuild(); }, 200); };
+addEventListener('resize', onResize);
+addEventListener('orientationchange', onResize);
+
+/* ================= INÍCIO ================= */
+const qs = new URLSearchParams(location.search);   // ?t=12 pula para o segundo 12; ?pause congela
+buildBar();
+function start() {
+  rebuild();
+  if (qs.has('t')) elapsed = parseFloat(qs.get('t')) || 0;
+  if (qs.has('pause')) paused = true;
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+if (window.FOTO_PADRAO) {
+  const im = new Image();
+  im.onload = () => { img = im; start(); };
+  im.onerror = start;
+  im.src = window.FOTO_PADRAO;
+} else start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+Linda e Especial - mosaico de frases em várias línguas
+
+COMO USAR
+1. Extraia o ZIP e abra o index.html (Chrome, Safari do iPhone, Android, PC).
+   Dica no iPhone: salve o ZIP em Arquivos, extraia, e abra o index.html no Safari.
+2. A foto já vem carregada. O vídeo roda em ciclo de 24s:
+   palavra gigante -> zoom out -> mural de 57 línguas -> retrato -> holofote
+   (olhos, sorriso, óculos, cabelo) -> zoom na palavra -> repete.
+3. Toque/arraste na tela para mover o holofote com o dedo.
+4. Botão ⚙ (canto esquerdo): trocar foto, trocar frase, pausar, reiniciar, tela limpa.
+   - Frase vazia = "Você é linda e especial" em 57 línguas.
+   - Para gravar a tela: use "Tela limpa" e a gravação de tela do celular.
+
+ARQUIVOS
+- index.html : a página (tudo dentro, sem internet)
+- foto.js    : foto padrão embutida em base64
+
+OBS: as traduções foram feitas por IA; vale conferir alguma língua que você conheça.
